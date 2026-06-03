@@ -18,6 +18,8 @@ dependencies = []
 
 [project.optional-dependencies]
 # Live mode: real Gemini brain + Google Agent Development Kit + MongoDB MCP server.
+# NOTE: live mode needs Python 3.10+ (the `mcp` SDK requires it). The offline core +
+# web UI run on 3.9+. The Dockerfile uses python:3.11-slim, so deploys are fine.
 live = [
   "google-adk>=1.0.0",
   "google-genai>=1.0.0",

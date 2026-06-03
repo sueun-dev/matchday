@@ -112,6 +112,12 @@ opener is **Mexico at Estadio Azteca on 11 June**; the final is at **MetLife, NY
 fan profiles. Deterministically generated in [`matchday/seed.py`](matchday/seed.py) —
 `python3 -m matchday.cli seed-dump out/` exports JSON for `mongoimport`.
 
+> **Honest note on the data:** the host cities, venues, the opening match (Mexico at the
+> Azteca, 11 Jun) and the final venue (MetLife) are real; the group draw, exact kickoff
+> schedule, and ticket/transit/lodging *prices* are realistic but **synthetic seed data**
+> (transit times are computed from real great-circle distances). It's demo data you load into
+> MongoDB — swap in a live FIFA feed and real inventory and the agent logic is unchanged.
+
 ## Quality gate
 
 ```bash

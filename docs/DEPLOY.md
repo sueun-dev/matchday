@@ -28,6 +28,11 @@ Locally: `./run.sh` → http://localhost:8042.
 
 ## B. Live mode (Gemini + ADK + MongoDB MCP + Atlas)
 
+> **Prerequisites:** Python **3.10+** (the `mcp` SDK requires it) and **Node.js** (the MongoDB
+> MCP server runs via `npx`). The Dockerfile already uses python:3.11. Live mode was authored
+> against the current ADK API (`McpToolset(connection_params=…, tool_filter=…)`, verified) but
+> has not been run end-to-end without keys — budget a few minutes to smoke-test it (below).
+
 ### 1. MongoDB Atlas
 
 1. Create a free **M0** cluster at <https://www.mongodb.com/cloud/atlas>.
@@ -81,6 +86,23 @@ adk web                            # opens the ADK playground for matchday.agent
 
 This is the deployable Agent Engine artifact — a Gemini `LlmAgent` with the MongoDB MCP
 toolset attached.
+
+### 6. Smoke-test live mode (do this before submitting)
+
+```bash
+# (a) Gemini reachable? A real sentence prints => Gemini works; the offline fallback => key/SDK not active.
+python3 -c "from matchday.agent.live_brain import GeminiBrain; print(GeminiBrain()._client_or_none() is not None and 'Gemini client OK' or 'no key/SDK -> will fall back')"
+
+# (b) Full live run — the rationale should read like Gemini, and the MongoDB MCP call
+#     trace should be served by the real MCP server over Atlas:
+MATCHDAY_MODE=live python3 -m matchday.cli plan
+
+# (c) The judge-facing UI in live mode:
+MATCHDAY_MODE=live ./run.sh
+```
+
+If (b) errors on the MongoDB side, confirm Node.js is present and `MDB_MCP_CONNECTION_STRING`
+points at the imported `matchday` database.
 
 ---
 
