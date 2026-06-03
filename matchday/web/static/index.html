@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MatchDay — autonomous World Cup concierge</title>
+<link rel="stylesheet" href="/static/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="ball">⚽</span>
+    <div>
+      <div class="wordmark">MatchDay</div>
+      <div class="tagline">Autonomous concierge · FIFA World Cup 2026</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <span id="dataset" class="chip dim" title="Live MongoDB collections">…</span>
+    <span id="mode" class="badge">…</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- LEFT: controls + itinerary -->
+  <section class="col-left">
+    <div class="card fan-card">
+      <div class="card-head">
+        <h2>The fan</h2>
+        <select id="fan-select" class="select"></select>
+      </div>
+      <div id="fan-profile" class="fan-profile"></div>
+      <div class="actions">
+        <button id="btn-plan" class="btn primary">Plan my World Cup</button>
+        <button id="btn-approve" class="btn good" disabled>Approve &amp; book</button>
+        <div class="disrupt-wrap">
+          <button id="btn-disrupt" class="btn warn" disabled>Inject disruption ▾</button>
+          <div id="disrupt-menu" class="menu hidden">
+            <button data-kind="lodging_sold_out">🏨 Hotel sells out</button>
+            <button data-kind="transit_cancelled">✈️ Flight cancelled</button>
+            <button data-kind="match_time_change">🕑 Kickoff moved</button>
+          </div>
+        </div>
+        <button id="btn-replan" class="btn" disabled>Re-plan</button>
+        <button id="btn-reset" class="btn ghost">Reset</button>
+      </div>
+    </div>
+
+    <div id="diff-banner" class="diff-banner hidden"></div>
+
+    <div class="card itinerary-card">
+      <div class="card-head">
+        <h2>Itinerary</h2>
+        <span id="plan-status" class="chip">no plan yet</span>
+      </div>
+      <div id="itinerary" class="itinerary">
+        <div class="empty">Pick a fan and hit <b>Plan my World Cup</b>. The agent will query
+          MongoDB, build a budget-aware multi-city plan, and wait for your approval before
+          booking anything.</div>
+      </div>
+      <div id="totals" class="totals hidden"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: transparency -->
+  <section class="col-right">
+    <div class="card">
+      <div class="card-head"><h2>Agent reasoning</h2><span class="chip dim">how it thinks</span></div>
+      <ol id="steps" class="steps"><li class="muted">The agent's plan/explain trace appears here.</li></ol>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>MongoDB MCP calls</h2><span class="chip dim">the data superpower</span>
+      </div>
+      <div id="trace" class="trace"><div class="muted">Every database query the agent issues — auditable.</div></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

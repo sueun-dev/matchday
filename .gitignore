@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.DS_Store
+*.log
+# runtime state written by the offline store / agent runs
+data/runtime/
+runs/
+.env
