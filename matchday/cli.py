@@ -104,8 +104,9 @@ def cmd_demo(args):
 
 
 def cmd_serve(args):
+    import os
     from .web.server import serve
-    serve(port=int(_opt(args, "--port", "8042")))
+    serve(port=int(_opt(args, "--port", os.environ.get("PORT", "8042"))))
     return 0
 
 
