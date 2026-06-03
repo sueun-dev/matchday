@@ -43,13 +43,17 @@ def build_root_agent():
     """Construct the ADK LlmAgent. Imports are lazy so the offline package stays zero-dep."""
     from google.adk.agents import LlmAgent
     from google.adk.tools.mcp_tool.mcp_toolset import McpToolset
+    from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
     from mcp import StdioServerParameters
 
     conn = os.environ.get("MDB_MCP_CONNECTION_STRING", "")
     mongodb_tools = McpToolset(
-        connection_params=StdioServerParameters(
-            command="npx",
-            args=["-y", "mongodb-mcp-server", "--connectionString", conn, "--readOnly", "false"],
+        connection_params=StdioConnectionParams(
+            server_params=StdioServerParameters(
+                command="npx",
+                args=["-y", "mongodb-mcp-server", "--connectionString", conn, "--readOnly", "false"],
+            ),
+            timeout=60.0,
         ),
         # expose only the tools the agent needs
         tool_filter=["find", "aggregate", "count", "insert-many", "update-many"],

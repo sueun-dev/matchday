@@ -17,6 +17,8 @@ as "the queries the agent ran", and what makes the agent's reasoning auditable.
 """
 from __future__ import annotations
 
+import json
+import re
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -134,40 +136,69 @@ class LiveGateway(ToolGateway):
     connection string in ``MDB_MCP_CONNECTION_STRING``. See docs/DEPLOY.md.
     """
 
-    def __init__(self, connection_string: str, database: str = DEFAULT_DB):
+    def __init__(self, connection_string: str, database: str = DEFAULT_DB, read_only: bool = False):
         super().__init__(database)
         self._conn = connection_string
-        self._session = None  # established lazily in _ensure()
+        self._read_only = read_only
+        self._loop = None
+        self._thread = None
+        self._session = None
 
     def _ensure(self):
+        """Run the MCP session on a dedicated event-loop thread so the synchronous
+        orchestrator can call into it. A single long-lived coroutine holds the stdio +
+        session contexts open for the loop's lifetime (entering them in one coroutine and
+        calling from another tears down anyio's reader tasks and breaks the pipe)."""
         if self._session is not None:
             return
-        # Imported lazily so the offline package has zero dependencies.
         import asyncio
-        from mcp import ClientSession, StdioServerParameters
+        import threading
+        from mcp import ClientSession, StdioServerParameters  # lazy: needs the `live` extra
         from mcp.client.stdio import stdio_client
 
-        self._asyncio = asyncio
         self._loop = asyncio.new_event_loop()
+        ready, boot_err = threading.Event(), {}
         params = StdioServerParameters(
             command="npx",
-            args=["-y", "mongodb-mcp-server", "--connectionString", self._conn],
-        )
+            args=["-y", "mongodb-mcp-server", "--connectionString", self._conn,
+                  "--readOnly", "true" if self._read_only else "false"])
 
-        async def _connect():
-            self._stdio_ctx = stdio_client(params)
-            read, write = await self._stdio_ctx.__aenter__()
-            self._session = ClientSession(read, write)
-            await self._session.__aenter__()
-            await self._session.initialize()
+        async def _serve():
+            try:
+                async with stdio_client(params) as (read, write):
+                    async with ClientSession(read, write) as sess:
+                        await sess.initialize()
+                        self._session = sess
+                        self._stop = asyncio.Event()
+                        ready.set()
+                        await self._stop.wait()  # keep contexts alive until close()
+            except Exception as e:  # surface connection/boot failures to the caller
+                boot_err["e"] = e
+                ready.set()
 
-        self._loop.run_until_complete(_connect())
+        def _run():
+            asyncio.set_event_loop(self._loop)
+            self._loop.run_until_complete(_serve())
+
+        self._thread = threading.Thread(target=_run, name="matchday-mcp", daemon=True)
+        self._thread.start()
+        ready.wait(timeout=90)
+        if "e" in boot_err:
+            raise boot_err["e"]
+        if self._session is None:
+            raise RuntimeError("MongoDB MCP session failed to initialize within 90s")
+
+    def close(self):
+        """Cleanly release the MCP session + server subprocess."""
+        if self._loop is not None and getattr(self, "_stop", None) is not None:
+            self._loop.call_soon_threadsafe(self._stop.set)
 
     def _call(self, tool: str, arguments: dict):
+        import asyncio
         self._ensure()
         arguments = {"database": self.database, **arguments}
-        result = self._loop.run_until_complete(self._session.call_tool(tool, arguments))
-        return _parse_mcp_result(result)
+        fut = asyncio.run_coroutine_threadsafe(self._session.call_tool(tool, arguments), self._loop)
+        return fut.result(timeout=60)
 
     def _find(self, collection, filter, projection, sort, limit):
         args = {"collection": collection, "filter": filter or {}}
@@ -177,23 +208,22 @@ class LiveGateway(ToolGateway):
             args["sort"] = {f: d for f, d in sort}
         if limit is not None:
             args["limit"] = limit
-        return _as_list(self._call("find", args))
+        return _extract_docs(self._call("find", args))
 
     def _aggregate(self, collection, pipeline):
-        return _as_list(self._call("aggregate", {"collection": collection, "pipeline": pipeline}))
+        return _extract_docs(self._call("aggregate", {"collection": collection, "pipeline": pipeline}))
 
     def _count(self, collection, filter):
-        res = self._call("count", {"collection": collection, "query": filter or {}})
-        return int(res.get("count", 0)) if isinstance(res, dict) else int(res)
+        return _extract_count(self._call("count", {"collection": collection, "query": filter or {}}))
 
     def _insert_many(self, collection, docs):
-        res = self._call("insert-many", {"collection": collection, "documents": docs})
-        return {"inserted_count": (res or {}).get("insertedCount", len(docs))}
+        sc = _result_structured(self._call("insert-many", {"collection": collection, "documents": docs}))
+        return {"inserted_count": (sc or {}).get("insertedCount", len(docs))}
 
     def _update_many(self, collection, filter, update):
-        res = self._call("update-many", {"collection": collection, "filter": filter, "update": update})
-        return {"modified_count": (res or {}).get("modifiedCount", 0),
-                "matched_count": (res or {}).get("matchedCount", 0)}
+        sc = _result_structured(self._call("update-many", {"collection": collection, "filter": filter, "update": update}))
+        return {"modified_count": (sc or {}).get("modifiedCount", 0),
+                "matched_count": (sc or {}).get("matchedCount", 0)}
 
 
 def make_gateway(mode: str = "offline", store: Optional[Store] = None,
@@ -212,26 +242,50 @@ def _compact(args: dict) -> dict:
     return {k: v for k, v in args.items() if v is not None}
 
 
-def _as_list(res) -> List[dict]:
-    if isinstance(res, list):
-        return res
-    if isinstance(res, dict):
-        for key in ("documents", "results", "data"):
-            if key in res:
-                return res[key]
+# The MongoDB MCP server returns query results as text, wrapping the JSON array of
+# documents in <untrusted-user-data-UUID> tags (its prompt-injection guard); writes/counts
+# come back as a sentence and/or structuredContent. These helpers parse all of that.
+_UNTRUSTED = re.compile(r"<untrusted-user-data-[0-9a-fA-F-]+>(.*?)</untrusted-user-data-[0-9a-fA-F-]+>", re.DOTALL)
+
+
+def _result_text(result) -> str:
+    return "\n".join(getattr(b, "text", "") or "" for b in (getattr(result, "content", None) or []))
+
+
+def _result_structured(result):
+    return getattr(result, "structuredContent", None)
+
+
+def _extract_docs(result) -> List[dict]:
+    sc = _result_structured(result)
+    if isinstance(sc, dict):
+        for k in ("documents", "results", "content", "data"):
+            if isinstance(sc.get(k), list):
+                return sc[k]
+    text = _result_text(result)
+    # The server wraps results in <untrusted-user-data-UUID> tags, but its warning prose
+    # ALSO names those tags inline ("...between the <tag> and </tag>..."), so a naive match
+    # grabs the wrong span. Scan every tagged block plus the raw brackets, and return the
+    # first chunk that actually parses as a JSON array/object.
+    candidates = list(_UNTRUSTED.findall(text))
+    i, j = text.find("["), text.rfind("]")
+    if 0 <= i < j:
+        candidates.append(text[i:j + 1])
+    for blob in candidates:
+        blob = blob.strip()
+        if not blob or blob[0] not in "[{":
+            continue
+        try:
+            data = json.loads(blob)
+            return data if isinstance(data, list) else [data]
+        except Exception:
+            continue
     return []
 
 
-def _parse_mcp_result(result) -> Any:
-    """MCP tool results carry content blocks; pull JSON/text out of them."""
-    import json
-    content = getattr(result, "content", None) or []
-    for block in content:
-        text = getattr(block, "text", None)
-        if text:
-            try:
-                return json.loads(text)
-            except Exception:
-                return text
-    sc = getattr(result, "structuredContent", None)
-    return sc if sc is not None else {}
+def _extract_count(result) -> int:
+    sc = _result_structured(result)
+    if isinstance(sc, dict) and "count" in sc:
+        return int(sc["count"])
+    m = re.search(r"(\d[\d,]*)\s+document", _result_text(result))
+    return int(m.group(1).replace(",", "")) if m else 0
