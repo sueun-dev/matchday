@@ -12,9 +12,11 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from .._env import load_dotenv
 from ..agent import build_agent
 from ..store import Store
 
+load_dotenv()  # so MATCHDAY_MODE / keys / connection string can come from .env
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 MODE = os.environ.get("MATCHDAY_MODE", "offline")
 

@@ -18,6 +18,7 @@ as "the queries the agent ran", and what makes the agent's reasoning auditable.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -230,6 +231,7 @@ def make_gateway(mode: str = "offline", store: Optional[Store] = None,
                  connection_string: Optional[str] = None,
                  database: str = DEFAULT_DB) -> ToolGateway:
     if mode == "live":
+        connection_string = connection_string or os.environ.get("MDB_MCP_CONNECTION_STRING")
         if not connection_string:
             raise ValueError("live mode needs a MongoDB connection string "
                              "(set MDB_MCP_CONNECTION_STRING)")

@@ -7,6 +7,7 @@
 # For the live Gemini + MongoDB MCP path, see docs/DEPLOY.md and set MATCHDAY_MODE=live.
 set -euo pipefail
 cd "$(dirname "$0")"
+set -a; [ -f .env ] && . ./.env; set +a   # load keys / MATCHDAY_MODE from .env if present
 PORT="${1:-8042}"
 PY="${PYTHON:-python3}"
 echo "MatchDay -> http://localhost:${PORT}  (mode: ${MATCHDAY_MODE:-offline})"

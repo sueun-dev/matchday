@@ -103,8 +103,12 @@ check("mcp: trace records each call", len(g.trace) == 3)
 check("mcp: trace tool names mirror MongoDB MCP",
       [t["tool"] for t in g.trace] == ["find", "aggregate", "count"])
 check("mcp: trace carries result_count", g.trace[0]["result_count"] == 72)
+import os as _os
+_saved_conn = _os.environ.pop("MDB_MCP_CONNECTION_STRING", None)
 check("mcp: live gateway needs a connection string",
       _raises(lambda: make_gateway("live")))
+if _saved_conn is not None:
+    _os.environ["MDB_MCP_CONNECTION_STRING"] = _saved_conn
 
 # ---- live wire-format parsing (the real MongoDB MCP response), unit-tested offline ----
 from matchday.mcp_tools import _extract_docs, _extract_count

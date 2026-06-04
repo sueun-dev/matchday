@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sys
 
+from ._env import load_dotenv
 from .agent import build_agent
 
 C = {"b": "\033[1m", "d": "\033[2m", "g": "\033[32m", "c": "\033[36m",
@@ -134,6 +135,7 @@ def _opt(args, flag, default=None):
 
 
 def main(argv=None):
+    load_dotenv()  # pick up GOOGLE_API_KEY / MDB_MCP_CONNECTION_STRING from .env if present
     argv = list(sys.argv[1:] if argv is None else argv)
     cmd = argv[0] if argv else "demo"
     rest = argv[1:]
