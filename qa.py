@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""In-process QA gate for MatchDay — runs the whole product end to end, no network.
+"""In-process QA gate for MatchDay - runs the whole product end to end, no network.
 
     python3 qa.py        # -> "NN passed, 0 failed", exit 0 on success
 
 Covers: dataset integrity + determinism, the MongoDB query/aggregation engine, the MCP
 tool gateway + trace, the agent's plan/approve/replan loop, and the control invariant that
-matters most — *nothing is written until a human approves*.
+matters most - *nothing is written until a human approves*.
 """
 import datetime as dt
 import sys
@@ -213,12 +213,57 @@ check("replan: transit cancellation produces a different leg choice",
 amara = build_agent("offline", "fan-amara").plan()
 check("agent: second fan (Amara) also plans within budget", amara["totals"]["within_budget"])
 
+# ---------------------------------------------------------------- demo personas
+# Leo follows four giants -> the agent must deconflict same-day clashes (keep the
+# higher-ranked match, surface what it skipped) while still fitting the budget.
+leo = build_agent("offline", "fan-leo").plan()
+leo_clash = [d for d in leo["dropped"] if "same-day" in d["reason"]]
+check("persona Leo: superfan plan triggers same-day deconfliction", len(leo_clash) >= 1)
+check("persona Leo: deconflicted plan still fits budget", leo["totals"]["within_budget"])
+# Priya wants five teams on a tight budget -> the plan runs over, so the agent flags it
+# (never silently overspends) and the human can still approve. Human-in-the-loop.
+priya_store = Store()
+priya_ag = build_agent("offline", "fan-priya", store=priya_store)
+priya = priya_ag.plan()
+check("persona Priya: five-team plan runs over budget", not priya["totals"]["within_budget"])
+check("persona Priya: agent surfaces an over-budget warning (no silent overspend)",
+      any("over budget" in w for w in priya["warnings"]))
+check("persona Priya: human can still approve an over-budget plan (stays in control)",
+      priya_ag.approve(priya)["status"] == "booked")
+
 # ---------------------------------------------------------------- packaging
 import importlib
 check("package: adk_agent imports offline without live deps (root_agent=None)",
       importlib.import_module("matchday.agent.adk_agent").root_agent is None)
 
+# ---------------------------------------------------------------- persistence (SQLite)
+# The self-contained build persists the world to a real on-disk SQLite database so bookings
+# survive a restart. These checks reopen the very same file and assert the data is still there.
+import tempfile
+
+_dbp = _os.path.join(tempfile.mkdtemp(), "qa.db")
+_ps = Store(db_path=_dbp)
+check("persist: fresh persistent store seeds the dataset", _ps.count("matches") == 104)
+check("persist: store reports it is persistent", _ps.persistent)
+_ps.insert_many("reservations", [{"_id": "qa-res-1", "amount": 150}])
+_ps.update_many("lodging", {"_id": "lodging-001"}, {"$set": {"qa_sold_out": True}})
+_ps.close()
+_ps2 = Store(db_path=_dbp)  # reopen the very same file -> data must survive
+check("persist: bookings survive a restart", _ps2.count("reservations") == 1)
+check("persist: field updates survive a restart",
+      _ps2.find("lodging", {"_id": "lodging-001"})[0].get("qa_sold_out") is True)
+check("persist: seeded matches unchanged across restart", _ps2.count("matches") == 104)
+_ps2.reseed()
+check("persist: reseed clears bookings", _ps2.count("reservations") == 0)
+_ps2.close()
+_ps3 = Store(db_path=_dbp)
+check("persist: reseed is durable across a restart", _ps3.count("reservations") == 0)
+_ps3.close()
+check("persist: in-memory store is non-persistent and deterministic",
+      (not Store().persistent) and Store().snapshot() == Store().snapshot())
+
 # ---------------------------------------------------------------- web session
+_os.environ["MATCHDAY_DB"] = ""  # isolate: run the web QA against an in-memory store
 from matchday.web.server import Session
 S = Session()
 plan_status = S.plan("fan-sam")["status"]

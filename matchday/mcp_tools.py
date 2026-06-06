@@ -7,12 +7,12 @@ that mirrors the official MongoDB MCP server (`mongodb-js/mongodb-mcp-server`):
 
 Two interchangeable implementations behind one interface:
 
-  * ``StubGateway``  — offline. Runs the queries against the in-process ``Store``
+  * ``StubGateway``  - offline. Runs the queries against the in-process ``Store``
     (a real MongoDB query/aggregation subset). No Node, no Atlas, no keys.
-  * ``LiveGateway``  — production. Speaks MCP over stdio to the real MongoDB MCP
+  * ``LiveGateway``  - production. Speaks MCP over stdio to the real MongoDB MCP
     server, which talks to your Atlas cluster. Same tool names, same arguments.
 
-Every call is appended to ``gateway.trace`` — that trace is exactly what the UI shows
+Every call is appended to ``gateway.trace`` - that trace is exactly what the UI shows
 as "the queries the agent ran", and what makes the agent's reasoning auditable.
 """
 from __future__ import annotations

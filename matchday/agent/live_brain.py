@@ -1,12 +1,12 @@
-"""GeminiBrain — the live brain, powered by Gemini.
+"""GeminiBrain - the live brain, powered by Gemini.
 
 Implements the same ``Brain`` interface as ``OfflineBrain``, but the judgment calls are
-made by Gemini (via the unified ``google-genai`` SDK — the same model the Agent
+made by Gemini (via the unified ``google-genai`` SDK - the same model the Agent
 Development Kit orchestrates; see ``adk_agent.py`` for the deployable Agent Builder form).
 
 Design choices that matter for a hackathon judge:
   * **Structured output.** Every decision is requested as strict JSON, so the model's
-    choice is parsed, not free-text — the orchestrator stays in control.
+    choice is parsed, not free-text - the orchestrator stays in control.
   * **Graceful fallback.** Any error (no key, quota, malformed output) falls back to the
     deterministic OfflineBrain, so the product degrades instead of breaking.
   * **Bounded authority.** The model only ever *chooses among options the orchestrator

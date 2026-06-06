@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MatchDay — launch the mission-control web UI.
+# MatchDay - launch the mission-control web UI.
 #
 #   ./run.sh            # offline demo on http://localhost:8042 (no keys needed)
 #   ./run.sh 9000       # custom port

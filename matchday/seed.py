@@ -272,6 +272,28 @@ def build() -> Dict[str, List[dict]]:
             "max_intercity_per_day": 1,
             "lodging_pref": "hotel", "prefer_low_co2": True,
         },
+        {
+            # Superfan chasing four giants -> forces same-day clashes the agent must
+            # deconflict (keep the higher-ranked match, surface what it skipped).
+            "_id": "fan-leo", "name": "Leo Fontaine",
+            "follows": ["Mexico", "Argentina", "Brazil", "England"],
+            "home_city": "Los Angeles",
+            "budget_usd": 9000,
+            "window_start": "2026-06-11", "window_end": "2026-06-28",
+            "max_intercity_per_day": 1,
+            "lodging_pref": "any", "prefer_low_co2": False,
+        },
+        {
+            # Wants five teams on a tight budget -> the plan runs over, so the agent
+            # flags it and tells you to drop a match or downgrade a stay. You stay in control.
+            "_id": "fan-priya", "name": "Priya Nair",
+            "follows": ["Brazil", "Argentina", "Mexico", "USA", "England"],
+            "home_city": "Miami",
+            "budget_usd": 6000,
+            "window_start": "2026-06-11", "window_end": "2026-06-28",
+            "max_intercity_per_day": 1,
+            "lodging_pref": "any", "prefer_low_co2": False,
+        },
     ]
 
     return {

@@ -1,4 +1,4 @@
-"""The orchestrator — MatchDay's control plane.
+"""The orchestrator - MatchDay's control plane.
 
 It runs the multi-step mission: discover -> plan -> propose -> (human approves) -> book,
 and re-plans when the world changes. It owns *authority*: it issues every MongoDB query

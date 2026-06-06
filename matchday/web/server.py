@@ -1,4 +1,4 @@
-"""MatchDay mission-control — a dependency-free web server.
+"""MatchDay mission-control - a dependency-free web server.
 
 Runs on the Python standard library alone (``http.server``), so the hosted demo starts
 anywhere with no build step, no Node, and no API keys. Set ``MATCHDAY_MODE=live`` (with the
@@ -19,16 +19,23 @@ from ..store import Store
 load_dotenv()  # so MATCHDAY_MODE / keys / connection string can come from .env
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 MODE = os.environ.get("MATCHDAY_MODE", "offline")
+# Self-contained mode persists the world to a real on-disk SQLite database, so bookings
+# survive a restart. Override the location with MATCHDAY_DB; set it to ":memory:" or empty
+# to run without persistence.
+DB_PATH = os.environ.get("MATCHDAY_DB", os.path.normpath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "data", "matchday.db")))
 
 
 class Session:
-    """One shared world for the demo; disruptions persist until reset."""
+    """One shared world for the demo; bookings + disruptions persist across restarts."""
 
     def __init__(self):
-        self.reset()
+        self.store = Store(db_path=DB_PATH or None)
+        self.plans = {}
+        self.disruptions = {}
 
     def reset(self):
-        self.store = Store()
+        self.store.reseed()
         self.plans = {}
         self.disruptions = {}
 

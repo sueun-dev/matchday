@@ -10,3 +10,7 @@ venv/
 data/runtime/
 runs/
 .env
+# runtime SQLite database (self-contained persistence) - created on first run
+*.db
+*.db-journal
+*.sqlite3

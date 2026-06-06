@@ -1,4 +1,4 @@
-# MatchDay — container image for the hosted project URL (e.g. Google Cloud Run).
+# MatchDay - container image for the hosted project URL (e.g. Google Cloud Run).
 #
 # Demo mode is zero-dependency and always works (great for a judge-facing URL).
 # For the live Gemini + MongoDB MCP path, uncomment the pip install and set

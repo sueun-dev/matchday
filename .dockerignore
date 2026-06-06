@@ -1,0 +1,14 @@
+.git
+.gitignore
+__pycache__/
+*.pyc
+.env
+*.env
+data/*.db
+data/*.db-journal
+*.sqlite3
+.venv/
+venv/
+.DS_Store
+*.log
+docs/images/_arch.py

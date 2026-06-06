@@ -1,6 +1,6 @@
 """A small but faithful in-process MongoDB-compatible store.
 
-This is NOT a mock that returns canned answers — it implements a real subset of the
+This is NOT a mock that returns canned answers - it implements a real subset of the
 MongoDB query and aggregation language (operator matching + a pipeline engine), so the
 offline demo runs the *same* queries the agent would issue against Atlas through the
 MongoDB MCP server. Swapping to the real server changes the transport, not the queries.
@@ -16,7 +16,10 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
+import sqlite3
+import threading
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from . import seed
@@ -142,8 +145,93 @@ def _accumulate(acc_spec: dict, docs: List[dict]) -> dict:
 # the store
 # --------------------------------------------------------------------------- #
 class Store:
-    def __init__(self, data: Optional[Dict[str, List[dict]]] = None):
-        self._data: Dict[str, List[dict]] = copy.deepcopy(data or seed.build())
+    """In-process MongoDB-compatible store with optional SQLite persistence.
+
+    Pass ``db_path`` and the documents are durably persisted to a real on-disk SQLite
+    database and reloaded on the next start, so reservations and disruptions survive a
+    restart - a genuine three-tier app (frontend -> REST backend -> persistent DB) with
+    zero external services. Without ``db_path`` the store is purely in-memory, which keeps
+    the test suite deterministic. Either way the query/aggregation engine and the tool
+    surface are identical, and identical to what the agent runs against Atlas through the
+    MongoDB MCP server - persistence changes the storage, not the queries.
+    """
+
+    def __init__(self, data: Optional[Dict[str, List[dict]]] = None,
+                 db_path: Optional[str] = None):
+        self._db_path = db_path
+        self._db: Optional[sqlite3.Connection] = None
+        self._lock = threading.RLock()
+        if db_path:
+            self._open_db(db_path)
+            existing = self._load_db()
+            if existing is not None:
+                # empty collections aren't stored as rows; backfill them from the seed
+                # schema so callers that count an empty collection still find the key.
+                for name in seed.build():
+                    existing.setdefault(name, [])
+                self._data = existing
+            else:
+                self._data = copy.deepcopy(data or seed.build())
+                self._write_all(self._data)
+        else:
+            self._data: Dict[str, List[dict]] = copy.deepcopy(data or seed.build())
+
+    # -- persistence (SQLite) ------------------------------------------- #
+    def _open_db(self, path: str) -> None:
+        parent = os.path.dirname(os.path.abspath(path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        self._db = sqlite3.connect(path, check_same_thread=False)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS documents ("
+            " collection TEXT NOT NULL,"
+            " seq INTEGER NOT NULL,"
+            " doc TEXT NOT NULL,"
+            " PRIMARY KEY (collection, seq))")
+        self._db.commit()
+
+    def _load_db(self) -> Optional[Dict[str, List[dict]]]:
+        cur = self._db.execute(
+            "SELECT collection, doc FROM documents ORDER BY collection, seq")
+        data: Dict[str, List[dict]] = {}
+        for coll, doc in cur.fetchall():
+            data.setdefault(coll, []).append(json.loads(doc))
+        return data or None
+
+    def _write_all(self, data: Dict[str, List[dict]]) -> None:
+        with self._lock:
+            self._db.execute("DELETE FROM documents")
+            for coll, docs in data.items():
+                self._db.executemany(
+                    "INSERT INTO documents (collection, seq, doc) VALUES (?, ?, ?)",
+                    [(coll, i, json.dumps(d, default=str)) for i, d in enumerate(docs)])
+            self._db.commit()
+
+    def _persist(self, collection: str) -> None:
+        if self._db is None:
+            return
+        with self._lock:
+            self._db.execute("DELETE FROM documents WHERE collection = ?", (collection,))
+            self._db.executemany(
+                "INSERT INTO documents (collection, seq, doc) VALUES (?, ?, ?)",
+                [(collection, i, json.dumps(d, default=str))
+                 for i, d in enumerate(self._data.get(collection, []))])
+            self._db.commit()
+
+    def reseed(self, data: Optional[Dict[str, List[dict]]] = None) -> None:
+        """Reset the world to a fresh seed (and persist it if backed by SQLite)."""
+        self._data = copy.deepcopy(data or seed.build())
+        if self._db is not None:
+            self._write_all(self._data)
+
+    def close(self) -> None:
+        if self._db is not None:
+            self._db.close()
+            self._db = None
+
+    @property
+    def persistent(self) -> bool:
+        return self._db is not None
 
     # -- helpers --------------------------------------------------------- #
     def collection(self, name: str) -> List[dict]:
@@ -217,6 +305,7 @@ class Store:
     def insert_many(self, collection: str, docs: List[dict]) -> dict:
         self._data.setdefault(collection, [])
         self._data[collection].extend(copy.deepcopy(docs))
+        self._persist(collection)
         return {"inserted_count": len(docs), "inserted_ids": [d.get("_id") for d in docs]}
 
     def update_many(self, collection: str, filter: dict, update: dict) -> dict:
@@ -225,6 +314,8 @@ class Store:
             if match(d, filter):
                 _apply_update(d, update)
                 n += 1
+        if n:
+            self._persist(collection)
         return {"matched_count": n, "modified_count": n}
 
     def delete_many(self, collection: str, filter: dict) -> dict:
@@ -232,6 +323,8 @@ class Store:
         keep = [d for d in col if not match(d, filter)]
         removed = len(col) - len(keep)
         self._data[collection] = keep
+        if removed:
+            self._persist(collection)
         return {"deleted_count": removed}
 
 

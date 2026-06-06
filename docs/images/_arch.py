@@ -29,7 +29,7 @@ def main():
     img = Image.new("RGB", (W, Hh), BG)
     d = ImageDraw.Draw(img)
     ft = F(34, True); fb = F(22, True); fs = F(17); fe = F(16)
-    d.text((W // 2, 42), "MatchDay  —  human-in-the-loop agent architecture", font=ft, fill=TXT, anchor="mm")
+    d.text((W // 2, 42), "MatchDay  -  human-in-the-loop agent architecture", font=ft, fill=TXT, anchor="mm")
     d.text((W // 2, 82), "Gemini brain (Agent Development Kit)  ·  MongoDB MCP data superpower  ·  nothing is booked until you approve",
            font=fs, fill=MUTED, anchor="mm")
 

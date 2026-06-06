@@ -3,46 +3,74 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>MatchDay — autonomous World Cup concierge</title>
+<title>MatchDay - autonomous World Cup concierge</title>
+<meta name="description" content="An autonomous, human-in-the-loop agent that plans your FIFA World Cup 2026 across 16 host cities, grounded in MongoDB, and books nothing until you approve." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/static/styles.css" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090f'/%3E%3Cpath d='M8 23V9l8 7 8-7v14' fill='none' stroke='%2300d68f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 </head>
 <body>
+<div class="pitch-bg" aria-hidden="true"></div>
+
 <header class="topbar">
   <div class="brand">
-    <span class="ball">⚽</span>
-    <div>
+    <span class="monogram" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="9" fill="url(#mg)"/><path d="M8 23V9l8 7 8-7v14" fill="none" stroke="#04130d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="mg" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#00e59a"/><stop offset="1" stop-color="#00b377"/></linearGradient></defs></svg>
+    </span>
+    <div class="brand-text">
       <div class="wordmark">MatchDay</div>
       <div class="tagline">Autonomous concierge · FIFA World Cup 2026</div>
     </div>
   </div>
   <div class="top-right">
-    <span id="dataset" class="chip dim" title="Live MongoDB collections">…</span>
-    <span id="mode" class="badge">…</span>
+    <span id="dataset" class="chip" title="Live collections the agent queries">loading</span>
+    <span class="chip partner" title="Grounded in MongoDB via the MongoDB MCP server">MongoDB&nbsp;MCP</span>
+    <span id="mode" class="badge" title="Brain + data backend">…</span>
   </div>
 </header>
 
 <main class="layout">
-  <!-- LEFT: controls + itinerary -->
-  <section class="col-left">
+  <!-- LEFT: control + the itinerary the agent builds -->
+  <section class="col col-left">
     <div class="card fan-card">
       <div class="card-head">
-        <h2>The fan</h2>
-        <select id="fan-select" class="select"></select>
+        <div class="head-l"><span class="kicker">The fan</span><h2>Whose tournament?</h2></div>
+        <select id="fan-select" class="select" aria-label="Choose a fan"></select>
       </div>
       <div id="fan-profile" class="fan-profile"></div>
       <div class="actions">
-        <button id="btn-plan" class="btn primary">Plan my World Cup</button>
-        <button id="btn-approve" class="btn good" disabled>Approve &amp; book</button>
+        <button id="btn-plan" class="btn primary">
+          <svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" /></svg>
+          Plan my World Cup
+        </button>
+        <button id="btn-approve" class="btn good" disabled>
+          <svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10" /></svg>
+          Approve &amp; book
+        </button>
         <div class="disrupt-wrap">
-          <button id="btn-disrupt" class="btn warn" disabled>Inject disruption ▾</button>
-          <div id="disrupt-menu" class="menu hidden">
-            <button data-kind="lodging_sold_out">🏨 Hotel sells out</button>
-            <button data-kind="transit_cancelled">✈️ Flight cancelled</button>
-            <button data-kind="match_time_change">🕑 Kickoff moved</button>
+          <button id="btn-disrupt" class="btn warn" disabled>
+            <svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4" /><path d="M12 17h.01" /></svg>
+            Inject disruption
+            <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="disrupt-menu" class="menu hidden" role="menu">
+            <button data-kind="lodging_sold_out" role="menuitem">
+              <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6h18v6M3 12V7m18 5V9a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v3"/></svg>
+              Hotel sells out</button>
+            <button data-kind="transit_cancelled" role="menuitem">
+              <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l5-5a2 2 0 0 0-3-3l-5 5-8.2-1.8a1 1 0 0 0-.9 1.7l5.4 3.3-2 2H4l-1 1 3 1 1 3 1-1v-2.5l2-2 3.3 5.4a1 1 0 0 0 1.7-.9Z"/></svg>
+              Flight cancelled</button>
+            <button data-kind="match_time_change" role="menuitem">
+              <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              Kickoff moved</button>
           </div>
         </div>
-        <button id="btn-replan" class="btn" disabled>Re-plan</button>
+        <button id="btn-replan" class="btn" disabled>
+          <svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg>
+          Re-plan
+        </button>
         <button id="btn-reset" class="btn ghost">Reset</button>
       </div>
     </div>
@@ -51,34 +79,44 @@
 
     <div class="card itinerary-card">
       <div class="card-head">
-        <h2>Itinerary</h2>
-        <span id="plan-status" class="chip">no plan yet</span>
+        <div class="head-l"><span class="kicker">The mission</span><h2>Itinerary</h2></div>
+        <span id="plan-status" class="status-chip">no plan yet</span>
       </div>
       <div id="itinerary" class="itinerary">
-        <div class="empty">Pick a fan and hit <b>Plan my World Cup</b>. The agent will query
-          MongoDB, build a budget-aware multi-city plan, and wait for your approval before
-          booking anything.</div>
+        <div class="empty">
+          Pick a fan and hit <b>Plan my World Cup</b>. The agent queries MongoDB, builds a
+          budget-aware multi-city plan, and waits for your approval before booking anything.
+        </div>
       </div>
       <div id="totals" class="totals hidden"></div>
     </div>
   </section>
 
-  <!-- RIGHT: transparency -->
-  <section class="col-right">
-    <div class="card">
-      <div class="card-head"><h2>Agent reasoning</h2><span class="chip dim">how it thinks</span></div>
-      <ol id="steps" class="steps"><li class="muted">The agent's plan/explain trace appears here.</li></ol>
-    </div>
-    <div class="card">
+  <!-- RIGHT: the transparency that makes it an agent, not a black box -->
+  <section class="col col-right">
+    <div class="card transparency">
       <div class="card-head">
-        <h2>MongoDB MCP calls</h2><span class="chip dim">the data superpower</span>
+        <div class="head-l"><span class="kicker">Glass box</span><h2>Agent reasoning</h2></div>
+        <span class="chip dim">how it thinks</span>
       </div>
-      <div id="trace" class="trace"><div class="muted">Every database query the agent issues — auditable.</div></div>
+      <ol id="steps" class="steps"><li class="muted">The agent's plan and explain trace appears here, step by step.</li></ol>
+    </div>
+    <div class="card transparency">
+      <div class="card-head">
+        <div class="head-l"><span class="kicker">The data superpower</span><h2>MongoDB MCP calls</h2></div>
+        <span class="chip dim">every query, auditable</span>
+      </div>
+      <div id="trace" class="trace"><div class="muted">Every database query the agent issues shows up here.</div></div>
     </div>
   </section>
 </main>
 
-<div id="toast" class="toast hidden"></div>
+<footer class="footnote">
+  Planning is read-only. The agent writes nothing until you approve, and re-plans are
+  re-proposed, never auto-booked. <b>The human stays in the loop.</b>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/static/app.js"></script>
 </body>
 </html>

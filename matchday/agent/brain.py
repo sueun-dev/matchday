@@ -1,12 +1,12 @@
 """The Brain: where the judgment calls live.
 
-The orchestrator (``agent/core.py``) does the deterministic work — it runs the MongoDB
+The orchestrator (``agent/core.py``) does the deterministic work - it runs the MongoDB
 queries, enforces feasibility, computes costs, and performs writes *only after* the human
 approves. The Brain is narrower: given a set of options the orchestrator has already
 proven feasible, it makes the *choices* a smart concierge would make.
 
-  * ``OfflineBrain`` — deterministic heuristics. No API key; powers the demo + QA.
-  * ``GeminiBrain``  — the same interface, decided by Gemini via the Agent Development
+  * ``OfflineBrain`` - deterministic heuristics. No API key; powers the demo + QA.
+  * ``GeminiBrain``  - the same interface, decided by Gemini via the Agent Development
                        Kit (see ``live_brain.py``). Falls back to OfflineBrain on error.
 
 Keeping intelligence (ranking/choosing) separate from authority (querying/booking) is
@@ -38,7 +38,7 @@ class Brain:
 
 
 class OfflineBrain(Brain):
-    """Deterministic policy — explainable, reproducible, no network."""
+    """Deterministic policy - explainable, reproducible, no network."""
 
     name = "offline-policy"
 
@@ -103,7 +103,7 @@ class OfflineBrain(Brain):
             if s["type"] == "match" and s["city"] not in cities:
                 cities.append(s["city"])
         teams = ", ".join(profile.get("follows", []))
-        verdict = "within your budget" if t["within_budget"] else "OVER budget — see warnings"
+        verdict = "within your budget" if t["within_budget"] else "OVER budget - see warnings"
         return (f"Plan covers {n_matches} matches following {teams} across "
                 f"{len(cities)} cities ({' -> '.join(cities)}). Estimated "
-                f"${t['grand_total']:,} of a ${t['budget']:,} budget — {verdict}.")
+                f"${t['grand_total']:,} of a ${t['budget']:,} budget - {verdict}.")

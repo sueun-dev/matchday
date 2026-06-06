@@ -3,7 +3,7 @@
 This is the deployable "Agent Builder" form of MatchDay. It exposes a ``root_agent`` that
 the ADK tooling discovers (``adk web``, ``adk run matchday.agent.adk_agent``, or deploy to
 Vertex AI Agent Engine). The agent is powered by **Gemini** and is given its data
-"superpower" by attaching the **MongoDB MCP server** via ``McpToolset`` — satisfying the
+"superpower" by attaching the **MongoDB MCP server** via ``McpToolset`` - satisfying the
 hackathon's required stack (Gemini + Agent Builder + a partner MCP server).
 
 Requires the ``live`` extra and Node.js on the host:

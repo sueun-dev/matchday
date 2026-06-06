@@ -1,7 +1,7 @@
 """Zero-dependency .env loader, so local live mode picks up keys without python-dotenv.
 
 Called from the CLI and web-server entry points. The real process environment always wins
-over the file, and a missing .env is a no-op — production (Cloud Run, etc.) just sets real
+over the file, and a missing .env is a no-op - production (Cloud Run, etc.) just sets real
 environment variables and never ships a .env at all.
 """
 from __future__ import annotations

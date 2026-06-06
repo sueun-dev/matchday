@@ -27,7 +27,7 @@ def _money(n):
 
 def _print_plan(plan, show_steps=True):
     f = plan["fan"]
-    print(f"\n{C['c']}=== MatchDay plan for {f['name']} — follows {', '.join(f['follows'])} "
+    print(f"\n{C['c']}=== MatchDay plan for {f['name']} - follows {', '.join(f['follows'])} "
           f"(home {f['home_city']}, budget {_money(f['budget_usd'])}) ==={C['x']}")
     for s in plan["segments"]:
         if s["type"] == "match":
@@ -76,31 +76,31 @@ def cmd_demo(args):
     from .store import Store
     store = Store()
     ag = build_agent(mode=mode, profile_id=_opt(args, "--fan", "fan-sam"), store=store)
-    print(f"{C['b']}MatchDay — autonomous World Cup concierge (brain: {ag.brain.name}){C['x']}")
+    print(f"{C['b']}MatchDay - autonomous World Cup concierge (brain: {ag.brain.name}){C['x']}")
 
-    print(f"\n{C['c']}STEP 1 — the agent plans the whole trip (read-only, nothing booked){C['x']}")
+    print(f"\n{C['c']}STEP 1 - the agent plans the whole trip (read-only, nothing booked){C['x']}")
     plan = ag.plan()
     _print_plan(plan)
 
-    print(f"\n{C['c']}STEP 2 — human reviews and approves (you stay in control){C['x']}")
+    print(f"\n{C['c']}STEP 2 - human reviews and approves (you stay in control){C['x']}")
     plan = ag.approve(plan)
     print(f"  {C['g']}approved -> booked {plan['confirmation']['reservations']} reservations, "
           f"{_money(plan['confirmation']['total_usd'])}{C['x']}")
 
-    print(f"\n{C['c']}STEP 3 — the world changes; the agent re-plans{C['x']}")
+    print(f"\n{C['c']}STEP 3 - the world changes; the agent re-plans{C['x']}")
     ag2 = build_agent(mode=mode, profile_id=ag.profile["_id"], store=store)
     p2 = ag2.plan()
     dis = ag2.inject_disruption("lodging_sold_out", p2)
     print(f"  {C['y']}disruption: {dis['detail']}{C['x']}")
     rp = ag2.replan(p2, dis)
-    print(f"  {C['b']}decision{C['x']}: {rp['decision']['action']} — {rp['decision']['reason']}")
+    print(f"  {C['b']}decision{C['x']}: {rp['decision']['action']} - {rp['decision']['reason']}")
     for ch in rp["diff"]:
         if ch["type"] == "stay":
             print(f"  {C['g']}re-booked{C['x']} {ch['city']}: {ch['from']} -> {ch['to']} "
                   f"({'+' if ch['delta_usd'] >= 0 else ''}{_money(ch['delta_usd'])})")
         elif ch["type"] == "total":
             print(f"  new total {_money(ch['to'])} ({'+' if ch['delta_usd'] >= 0 else ''}{_money(ch['delta_usd'])})")
-    print(f"\n{C['d']}Re-plan is proposed, not auto-booked — the human approves again.{C['x']}")
+    print(f"\n{C['d']}Re-plan is proposed, not auto-booked - the human approves again.{C['x']}")
     return 0
 
 
